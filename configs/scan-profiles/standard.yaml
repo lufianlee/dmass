@@ -1,0 +1,35 @@
+profile: standard
+description: "표준 스캔 - 60분 이내"
+settings:
+  max_duration_minutes: 60
+  mode: blackbox
+  vulnerability_categories:
+    - SQL_INJECTION
+    - NOSQL_INJECTION
+    - COMMAND_INJECTION
+    - SSTI
+    - XXE
+    - BROKEN_AUTH
+    - JWT_VULNERABILITY
+    - OAUTH_ABUSE
+    - IDOR
+    - BOLA
+    - MASS_ASSIGNMENT
+    - PATH_TRAVERSAL
+    - SSRF
+    - BLIND_SSRF
+    - CLOUD_METADATA_EXPOSURE
+    - XSS_REFLECTED
+    - XSS_STORED
+    - XSS_DOM
+    - SECRETS_EXPOSURE
+    - CORS_MISCONFIGURATION
+    - SECURITY_HEADER_MISSING
+    - VULNERABLE_DEPENDENCY
+    - OPEN_REDIRECT
+    - HOST_HEADER_INJECTION
+  skip_exploit: false
+  skip_chain_synthesis: false
+  ffuf_depth: 2
+  sqlmap_level: 3
+  max_requests_per_second: 10

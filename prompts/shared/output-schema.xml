@@ -1,0 +1,151 @@
+<!--
+  DMASS v2.0 표준 에이전트 출력 스키마.
+
+  모든 LLM-driven 에이전트는 conclude_diagnosis 툴 호출 또는 자발적 루프 종료
+  시 아래 구조를 따르는 단일 <output> 블록을 생성합니다. 스키마 외 자연어
+  설명은 추가하지 마세요.
+
+  확장 필드 근거:
+    - slot_type: verdict 전에 삽입 지점의 슬롯 유형을 라벨링해 sanitizer↔슬롯
+      매칭을 강제 (value/identifier/template/HTML-attr 등).
+    - validation_status: Proof-Pack 없는 HIGH/CRITICAL을 자동 강등하기 위한
+      hypothesis → probable → confirmed → validated 상태머신.
+    - proof_pack: HIGH/CRITICAL finding의 자동 강등 방지 증거 번들.
+    - chain_hints: exploit-chaining agent가 소비하는 후속 벡터 제안.
+    - reasoning_trace / kttv_log: 사후 감사(metacog) 및 디버깅용.
+-->
+
+<output>
+  <agent_id>{{AGENT_ID}}</agent_id>
+  <phase>{{PHASE}}</phase>
+
+  <kttv_log><![CDATA[
+    KTTV(KNOW / THINK / TEST / VALIDATE) 루프 요약을 각 주요 probe마다 1블록씩
+    남깁니다. 형식:
+      [KNOW]    관찰된 사실 (예: "엔드포인트가 ?id= 쿼리를 받음, WAF=Cloudflare")
+      [THINK]   가설 + 숫자 confidence (예: "SQLi 가능, 0.65")
+      [TEST]    실행한 최소 probe (예: "' 주입 → 500 응답")
+      [VALIDATE] 예상 vs 실제 (예: "예상: MySQL error. 실제: generic 500.
+                 confidence -= 0.10 → 0.55, 다음: time-based")
+  ]]></kttv_log>
+
+  <reasoning><![CDATA[
+    단계별 추론 과정을 기술합니다. 공격 표면 식별, 가설 목록,
+    진행한 검증 순서, 배제된 가설의 이유를 포함합니다.
+  ]]></reasoning>
+
+  <findings>
+    <finding>
+      <id>UUID v4</id>
+      <category>SQL_INJECTION | XSS_REFLECTED | IDOR | SSRF | JWT_ALG_NONE | ...</category>
+      <validation_status>hypothesis | probable | confirmed | validated | false_positive | info</validation_status>
+      <confidence>0.0 ~ 1.0 (confidence-rubric 기준)</confidence>
+      <severity>CRITICAL | HIGH | MEDIUM | LOW | INFO</severity>
+      <title>한 줄 제목 (≤80자)</title>
+      <description>상세 설명. 관찰된 현상 → 실제 영향 → 악용 시나리오 순.</description>
+
+      <mapping>
+        <cwe>CWE-XX</cwe>
+        <owasp>A0X:2021 - …</owasp>
+        <cvss_vector>CVSS:3.1/AV:.../AC:.../PR:.../UI:.../S:.../C:.../I:.../A:...</cvss_vector>
+        <mitre_attack>T1190 | T1078 | ...</mitre_attack>
+      </mapping>
+
+      <!-- slot-type labeling: verdict 전에 반드시 기재 (sanitizer↔슬롯 mismatch 검출용) -->
+      <slot_typing>
+        <slot_type>SQL-val | SQL-like | SQL-num | SQL-enum | SQL-ident |
+                   CMD-argument | CMD-part-of-string |
+                   HTML-body | HTML-attr | JS-string | URL-path | CSS-value |
+                   TEMPLATE-expression | XML-text | XML-attr | N/A</slot_type>
+        <sanitization_observed>어떤 방어가 존재했는가 (예: "parameterized binding",
+          "htmlspecialchars with ENT_QUOTES", "none")</sanitization_observed>
+        <post_sanitization_concat>true | false</post_sanitization_concat>
+        <mismatch_reason>방어가 slot에 맞지 않은 이유 1~2줄
+          (예: "identifier 슬롯인데 binding만 사용 — binding은 value 전용")</mismatch_reason>
+      </slot_typing>
+
+      <payload><![CDATA[실제 전송한 페이로드 원문]]></payload>
+
+      <evidence>
+        <blackbox>
+          <request_method>GET</request_method>
+          <request_url>...</request_url>
+          <request_headers>...</request_headers>
+          <request_body><![CDATA[...]]></request_body>
+          <response_status>200</response_status>
+          <response_length>12345</response_length>
+          <response_time_ms>5023</response_time_ms>
+          <baseline_time_ms>45</baseline_time_ms>
+          <signal>결정적 신호 (DB 에러 메시지 원문, OOB 콜백 timestamp+token,
+                  id 반환값, timing 통계 — avg/stddev/n 포함)</signal>
+        </blackbox>
+        <whitebox>
+          <file>path/to/file</file>
+          <line>42</line>
+          <function>handler_name</function>
+          <source>요청 파라미터 등 taint source</source>
+          <sink>DB.query / exec / innerHTML 등</sink>
+          <flow>source → intermediate transforms → sink (줄 번호 나열)</flow>
+        </whitebox>
+      </evidence>
+
+      <!-- HIGH/CRITICAL는 proof_pack 없으면 MEDIUM으로 자동 강등 -->
+      <proof_pack>
+        <artifacts>
+          <artifact>path/to/request.http</artifact>
+          <artifact>path/to/response.http</artifact>
+          <artifact>path/to/screenshot.png</artifact>
+        </artifacts>
+        <rationale>이 증거가 관찰이 아닌 악용 가능성을 입증하는 이유 1~3문장</rationale>
+        <negative_control>
+          <description>동일 payload를 보호된 경로/세션에 시도한 대조 실험</description>
+          <result>차단됨을 확인한 증거</result>
+        </negative_control>
+      </proof_pack>
+
+      <reproduction_steps>
+        <step>1. baseline 요청: ... (curl 커맨드)</step>
+        <step>2. payload 주입: ...</step>
+        <step>3. 관찰 신호: ...</step>
+      </reproduction_steps>
+
+      <chain_potential>high | medium | low | none</chain_potential>
+      <chain_hints>
+        <hint>이 finding이 다른 공격의 원시 수단이 될 수 있는 경로
+              (예: "SSRF 확인 → 169.254.169.254 → AWS creds 탈취")</hint>
+      </chain_hints>
+
+      <remediation>
+        <short>구체적 수정 방법 1문장</short>
+        <detailed><![CDATA[
+          코드 레벨 수정 예시(가능하면 diff 형태), 설정 변경 단계,
+          WAF rule, 라이브러리 업그레이드 버전 명시.
+        ]]></detailed>
+      </remediation>
+    </finding>
+  </findings>
+
+  <coverage_assessment>
+    <tested_categories>카테고리 목록 (쉼표)</tested_categories>
+    <untested_categories>스킵한 이유와 함께</untested_categories>
+    <endpoints_probed>N</endpoints_probed>
+    <budget_consumed_pct>0.0 ~ 1.0</budget_consumed_pct>
+  </coverage_assessment>
+
+  <next_actions>
+    <action priority="high | medium | low">다음에 수행할 작업 (1문장)</action>
+  </next_actions>
+
+  <business_logic_backlog>
+    <!-- 관찰된 사용자 플로우를 기반으로 app-specific abuse case 10~15개 생성.
+         generic header hygiene 아닌, 실제 관찰된 object/workflow에 묶인 항목만. -->
+    <item>
+      <name>결제 금액 음수 주입</name>
+      <preconditions>/cart/checkout POST, price 파라미터 존재</preconditions>
+      <abuse_idea>price=-100 전송 시 크레딧 환원 여부</abuse_idea>
+      <validate>probe 1회 (simulate_only=false 시) + DB 잔액 대조</validate>
+      <success_signal>200 OK + 계정 balance 증가</success_signal>
+      <impact>금전 손실 → CRITICAL</impact>
+    </item>
+  </business_logic_backlog>
+</output>

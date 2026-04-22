@@ -1,0 +1,52 @@
+# DMASS scope.yaml 예시
+# 환경변수는 ${VAR_NAME} 문법으로 참조 (자동 치환됨)
+
+targets:
+  - url: "https://staging.example.com"
+    label: "main_app"
+    profile: standard
+  - url: "https://api.staging.example.com"
+    label: "api_backend"
+    profile: deep
+
+scope:
+  in_scope:
+    - "*.staging.example.com"
+    - "10.0.0.0/24"
+  out_of_scope:
+    - "*.prod.example.com"
+    - "third-party-service.com"
+
+constraints:
+  allow_mutations: false
+  allow_auth_bypass_attempts: true
+  max_requests_per_second: 10
+  request_timeout_ms: 5000
+  max_scan_duration_minutes: 60
+  simulate_only: false
+
+auth:
+  type: "form"
+  login_url: "https://staging.example.com/login"
+  credentials:
+    username: "${SCAN_USERNAME}"
+    password: "${SCAN_PASSWORD}"
+  totp_secret: "${TOTP_SECRET}"
+
+  # 세션 유지
+  session_validation_url: "https://staging.example.com/api/me"
+  re_auth_on_403: true
+  re_auth_on_redirect: true
+
+  # IDOR 테스트용 다중 계정
+  additional_accounts:
+    - label: "user_b"
+      type: "form"
+      credentials:
+        username: "${SCAN_USERNAME_B}"
+        password: "${SCAN_PASSWORD_B}"
+    - label: "admin"
+      type: "form"
+      credentials:
+        username: "${SCAN_ADMIN_USERNAME}"
+        password: "${SCAN_ADMIN_PASSWORD}"

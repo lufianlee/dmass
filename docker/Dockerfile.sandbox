@@ -1,0 +1,28 @@
+FROM kalilinux/kali-rolling
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    nmap masscan \
+    sqlmap \
+    nikto \
+    curl wget \
+    python3 python3-pip python3-venv \
+    ffuf \
+    git ca-certificates \
+    nodejs npm \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip3 install --break-system-packages \
+    requests beautifulsoup4 \
+    pyjwt cryptography \
+    dnspython
+
+# dalfox (Go 바이너리)
+RUN curl -sSL https://github.com/hahwul/dalfox/releases/latest/download/dalfox_linux_amd64.tar.gz \
+    | tar -xz -C /usr/local/bin/ dalfox \
+    && chmod +x /usr/local/bin/dalfox
+
+WORKDIR /workspace
+
+ENTRYPOINT ["/bin/bash", "-lc"]

@@ -1,0 +1,69 @@
+<confidence_rubric>
+  confidence 점수는 0.0~1.0 실수로 보고합니다. 범주는 아래와 같습니다:
+
+  [0.95 ~ 0.99] VALIDATED
+    - Exploit이 독립적으로 재현됨(re-run PoC 스크립트 통과).
+    - Proof Pack 첨부 필수: {artifacts: ["request.http", "response.http",
+      "screenshot.png" 등], rationale: "왜 이것이 confirmed인가 1~2문장"}
+    - Negative control 확인: 동일 payload로 보호된 엔드포인트는 거부됨을 확인.
+
+  [0.85 ~ 0.94] CONFIRMED
+    - 직접 신호 1개 이상: DB error string, OOB callback 수신,
+      /etc/passwd의 "root:x:0:0:" 반환, 조작 토큰으로 protected 엔드포인트
+      200 OK 반환, alert()이 실행된 브라우저 컨텍스트 스크린샷 등.
+    - 재현 절차는 명확하지만 Proof Pack 아티팩트가 아직 부족.
+
+  [0.70 ~ 0.84] PROBABLE
+    - 강한 간접 증거: 3회 baseline 대비 sleep 페이로드 타이밍 차이
+      > avg + 3*stddev, boolean true/false 응답 길이 델타 ≥ 20B,
+      응답 헤더/바디 패턴 유의미한 변화.
+    - 직접 데이터 추출/OOB 콜백은 아직 없음.
+
+  [0.50 ~ 0.69] HYPOTHESIS
+    - 휴리스틱 신호만 있음: 기술 스택 + 일반적 결함 패턴 존재,
+      정적 코드에서 source→sink 추정 완료 but 런타임 미확인.
+    - next_actions에 승격을 위한 구체 probe 기입 필수.
+
+  [0.30 ~ 0.49] WEAK
+    - 약한 신호, 노이즈 가능성 높음. 대부분 제외 또는 INFO로 강등.
+
+  [0.00 ~ 0.29] UNLIKELY
+    - False positive 확률 높음. finding으로 기록하지 마세요
+      (reasoning trace에만 남김).
+</confidence_rubric>
+
+<confidence_update_rules>
+  초기 점수 설정 후 증거가 누적될 때 아래 공식으로 갱신합니다:
+
+    Evidence confirms  → confidence += 0.20
+    Evidence refutes   → confidence -= 0.30
+    Ambiguous signal   → confidence -= 0.10
+    Same approach fails 3x → confidence -= 0.15 (접근법 전환 신호)
+
+  Behavioral triggers (LLM 루프 내 자동 반응):
+    confidence < 0.50 → 다른 capability class로 즉시 pivot (같은 벡터 변주 금지)
+    confidence < 0.30 → 해당 finding 폐기, 다른 엔드포인트로 이동
+    confidence > 0.80 → 전문 tool(sqlmap / metasploit-style 모듈)로 exploit 격상
+    confidence > 0.60 AND budget > 60% 소진 → swarm/cross-check 요청
+</confidence_update_rules>
+
+<confidence_distribution_sanity>
+  최종 리포트의 confidence 분포가 아래 이상치면 metacog 경고:
+    - 모든 finding ≥ 0.95 → 과신(overconfidence) 의심. 증거 재검증 필요.
+    - 모든 finding ≤ 0.50 → 과민(oversensitive). 승격 규칙 재적용 필요.
+  정상 분포 기준: high(≥0.85) 약 30%, medium(0.70~0.84) 약 50%,
+  low(0.50~0.69) 약 20%. INFO/Observation은 finding 카운트에서 제외.
+</confidence_distribution_sanity>
+
+<proof_pack_gate>
+  심각도가 HIGH 또는 CRITICAL인 finding은 Proof Pack이 없으면 자동으로
+  MEDIUM으로 강등되고 validation_status=hypothesis가 강제됩니다.
+  이것은 report-agent 단계의 hard gate입니다.
+
+  Proof Pack 필수 구성:
+    1. artifacts: 재현 가능한 파일 경로 목록
+       (HTTP 요청/응답 덤프, 스크린샷, 스택 트레이스, DB 쿼리 로그)
+    2. rationale: "왜 이 증거가 관찰이 아닌 악용 가능성을 입증하는가" 1~3문장
+    3. negative_control: 동일 공격을 보호된 경로/세션에 시도했을 때 실패함을
+       보인 대조 실험 1건
+</proof_pack_gate>

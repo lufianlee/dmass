@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  sandbox:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.sandbox
+    image: dmass-sandbox
+    networks:
+      - scan_net
+    volumes:
+      - ./output:/workspace/output
+    mem_limit: 512m
+    cpus: 1.0
+
+  oob-server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.oob-server
+    image: dmass-oob-server
+    networks:
+      - scan_net
+    ports:
+      - "53:53/udp"
+      - "8080:80"
+    environment:
+      OOB_DOMAIN: ${OOB_DOMAIN:-oob.dmass.local}
+      OOB_DNS_PORT: '53'
+      OOB_HTTP_PORT: '80'
+
+  # 개발/테스트 타겟 (선택)
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    networks:
+      - scan_net
+    ports:
+      - "3000:3000"
+    profiles:
+      - dev
+
+  crapi:
+    image: crapi/crapi:develop
+    networks:
+      - scan_net
+    ports:
+      - "8888:8888"
+    profiles:
+      - dev
+
+networks:
+  scan_net:
+    driver: bridge

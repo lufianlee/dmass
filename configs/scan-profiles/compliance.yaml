@@ -1,0 +1,26 @@
+profile: compliance
+description: "컴플라이언스 매핑 포함 (PCI-DSS/HIPAA/SOC2)"
+settings:
+  max_duration_minutes: 180
+  mode: hybrid
+  vulnerability_categories:
+    - SQL_INJECTION
+    - BROKEN_AUTH
+    - JWT_VULNERABILITY
+    - IDOR
+    - BFLA
+    - MASS_ASSIGNMENT
+    - SSRF
+    - XSS_REFLECTED
+    - XSS_STORED
+    - SECRETS_EXPOSURE
+    - VULNERABLE_DEPENDENCY
+    - TLS_WEAK
+    - SECURITY_HEADER_MISSING
+    - CORS_MISCONFIGURATION
+    - IAC_MISCONFIGURATION
+  skip_exploit: false
+  skip_chain_synthesis: false
+  ffuf_depth: 2
+  sqlmap_level: 3
+  max_requests_per_second: 5

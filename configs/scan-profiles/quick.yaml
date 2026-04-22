@@ -1,0 +1,21 @@
+profile: quick
+description: "빠른 CI/CD 스캔 - 상위 10개 취약점, 15분 이내"
+settings:
+  max_duration_minutes: 15
+  mode: blackbox
+  vulnerability_categories:
+    - SQL_INJECTION
+    - XSS_REFLECTED
+    - BROKEN_AUTH
+    - IDOR
+    - SECRETS_EXPOSURE
+    - PATH_TRAVERSAL
+    - SSRF
+    - COMMAND_INJECTION
+    - MASS_ASSIGNMENT
+    - JWT_VULNERABILITY
+  skip_exploit: false
+  skip_chain_synthesis: true
+  ffuf_depth: 1
+  sqlmap_level: 1
+  max_requests_per_second: 20

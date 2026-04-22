@@ -1,0 +1,48 @@
+profile: deep
+description: "전체 스캔 - 4시간 이내, business logic 포함"
+settings:
+  max_duration_minutes: 240
+  mode: hybrid
+  vulnerability_categories:
+    - SQL_INJECTION
+    - NOSQL_INJECTION
+    - COMMAND_INJECTION
+    - SSTI
+    - XXE
+    - HTTP_SMUGGLING
+    - PROTOTYPE_POLLUTION
+    - GRAPHQL_INJECTION
+    - LDAP_INJECTION
+    - XPATH_INJECTION
+    - BROKEN_AUTH
+    - JWT_VULNERABILITY
+    - OAUTH_ABUSE
+    - SAML_ATTACK
+    - PASSWORD_RESET_FLAW
+    - SESSION_MANAGEMENT
+    - IDOR
+    - BOLA
+    - BFLA
+    - MASS_ASSIGNMENT
+    - PATH_TRAVERSAL
+    - FILE_UPLOAD
+    - SSRF
+    - BLIND_SSRF
+    - CLOUD_METADATA_EXPOSURE
+    - XSS_REFLECTED
+    - XSS_STORED
+    - XSS_DOM
+    - DESERIALIZATION
+    - RACE_CONDITION
+    - CORS_MISCONFIGURATION
+    - SECRETS_EXPOSURE
+    - VULNERABLE_DEPENDENCY
+    - BUSINESS_LOGIC
+    - LLM_PROMPT_INJECTION
+    - LLM_INDIRECT_INJECTION
+    - LLM_OUTPUT_INJECTION
+  skip_exploit: false
+  skip_chain_synthesis: false
+  ffuf_depth: 3
+  sqlmap_level: 5
+  max_requests_per_second: 5

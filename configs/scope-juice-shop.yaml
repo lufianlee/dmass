@@ -1,0 +1,21 @@
+# OWASP Juice Shop 테스트 스캔 스코프
+targets:
+  - url: "http://localhost:3000"
+    label: "juice_shop"
+
+scope:
+  in_scope:
+    - "localhost"
+    - "127.0.0.1"
+  out_of_scope: []
+
+constraints:
+  allow_mutations: false
+  allow_auth_bypass_attempts: true
+  max_requests_per_second: 10
+  request_timeout_ms: 8000
+  max_scan_duration_minutes: 15
+  simulate_only: false
+
+auth:
+  type: "none"

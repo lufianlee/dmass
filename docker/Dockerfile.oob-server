@@ -1,0 +1,15 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package.json tsconfig.json ./
+RUN npm install --production=false --no-audit --no-fund
+
+COPY apps ./apps
+COPY tools ./tools
+
+RUN npx tsc --noEmit || true
+
+EXPOSE 53/udp 8080/tcp
+
+CMD ["node", "-r", "ts-node/register", "tools/oob-server/index.ts"]
