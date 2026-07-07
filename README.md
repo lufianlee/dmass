@@ -27,6 +27,7 @@ False-Positive 억제 등 현업 수준의 자율 진단 기법을 내장했습�
 12. [트러블슈팅](#12-트러블슈팅)
 13. [알려진 한계](#13-알려진-한계)
 14. [면책 조항](#14-면책-조항)
+15. [최신 기법 반영 (v2.1)](#15-최신-기법-반영-v21)
 
 ---
 
@@ -742,13 +743,16 @@ LLM 시스템 프롬프트에는 DB 에러 시그니처, SSTI 엔진 식별법, 
 - 컨텍스트별 페이로드 + WAF 우회 변형
 - Stored XSS는 1차 POST → 2차 GET read-back
 
-### 9.8 vuln-fileupload / vuln-race / vuln-llm / vuln-misc
+### 9.8 vuln-fileupload / vuln-race / vuln-llm / vuln-misc / vuln-cache
 
 고급 시나리오 커버:
 - **vuln-fileupload**: 10종 webshell 변형 + multipart + polyglot
 - **vuln-race**: Single-Packet Attack (Node HTTP keep-alive)
 - **vuln-llm**: LLM 엔드포인트 자체에 prompt injection / system prompt leak / output injection / 간접 injection
 - **vuln-misc**: Verb tampering / Clickjacking / CORS / Backup files / Host Header
+- **vuln-cache** *(신규)*: Web Cache Deception / unkeyed 헤더 Web Cache Poisoning /
+  Next.js 캐시 포이즈닝(CVE-2025-49826). 모든 프로빙은 GET 기반 비파괴 + 캐시버스터로
+  공용 캐시 오염 회피. → [§15 최신 기법 반영](#15-최신-기법-반영-v21) 참조
 
 ### 9.9 chain-synthesizer
 
@@ -1026,4 +1030,61 @@ export BEDROCK_MODEL=anthropic.claude-3-5-haiku-20241022-v1:0  # 약 1/4 가격
 4. **Playwright heavy**: 인증 드라이버가 Chromium을 띄워서 CI 환경에서 메모리 사용량 높음.
 5. **XBOW 벤치마크 데이터셋 외부**: `benchmark/xbow-challenges.json`을 별도로 배치해야 함.
 6. **일부 고급 기능은 stub 상태**: Exploit engine의 sqlmap/dalfox 래퍼는 Docker 필요.
+
+---
+
+## 15. 최신 기법 반영 (v2.1)
+
+2025–2026 공격 연구(OWASP Top 10:2025, PortSwigger Top 10 Web Hacking Techniques 2025,
+Black Hat 2025, OWASP LLM Top 10 2025)를 반영한 개선 사항. 모든 신규 프로빙은 스코프
+가드·rate limit·`simulate_only` 제약을 준수하며 GET 기반 비파괴다.
+
+### 15.1 웹 캐시 공격 — `vuln-cache` (신규 에이전트)
+
+| 기법 | 설명 | 근거 |
+|------|------|------|
+| Web Cache Deception | 동적/민감 페이지를 `.css`/`;`/인코딩 구분자로 위장해 CDN 공용 캐시에 저장 유도 | PortSwigger 2025 |
+| Web Cache Poisoning | `X-Forwarded-Host` 등 unkeyed 헤더 반영 + 캐시 가능성 탐지 | OWASP A02:2025 |
+| Next.js 캐시 포이즈닝 | 캐시 가능한 204 → 빈 페이지 DoS 탐지 | CVE-2025-49826 |
+
+- 판정 로직은 순수 함수(`is_cacheable`/`wcd_verdict`/`nextjs_cache_verdict`/
+  `header_poisoning_verdict`)로 분리, 네트워크 없이 단위 테스트.
+- **책임 있는 프로빙**: 헤더 포이즈닝/Next.js 프로브는 고유 캐시버스터(`?dmass_cb=`)로
+  공용 캐시 키 오염을 회피하고, 무해한 marker로 반영·캐시 여부만 관측한다.
+- 지식: `prompts/vuln/vuln-cache.txt`
+
+### 15.2 Unicode 정규화 우회 — `shared/unicode-bypass.ts`
+
+- **NFKC 전각 정규화 우회**: WAF는 전각 문자를 시그니처 매칭하지 못하지만 서버가 NFKC
+  정규화하면 원래 페이로드로 복원된다. `to_fullwidth`/`nfkc_collision_variants`는
+  **왕복(round-trip) 보장** 변형만 생성한다.
+- **터키어 dotless-i case-folding 충돌**: `admin`↔`admın`/`ADMİN` 등 인증/접근제어
+  식별자 우회 후보 생성.
+- `WAFEvasionLayer`의 기존 3글자 호모글리프를 실제 정규화 우회(`UNICODE_NFKC_NORMALIZATION`,
+  강화된 `CF_UNICODE_FULLWIDTH`)로 대체.
+- 근거: Black Hat 2025 "Lost in Translation", PortSwigger 2025 #4.
+
+### 15.3 SSRF 현대화 — `vuln-ssrf/ssrf-bypass.ts`
+
+프롬프트에만 존재하던 우회 기법을 실제 탐지 코드로 구현:
+- IP 진법 난독화: 십진(`2130706433`)/8진(`0177.0.0.1`)/16진(`0x7f000001`)/short(`127.1`)/IPv6 매핑
+- 와일드카드 DNS(`nip.io`/`sslip.io`)로 DNS 블록리스트 우회
+- URL 파서 혼동(`@`, `#@`, 백슬래시)
+- **Alibaba Cloud** 메타데이터(`100.100.100.200`) 추가
+- **Redirect 기반 blind SSRF 가시화**(PortSwigger 2025 #3): OOB URL이 내부 메타데이터로
+  302 리다이렉트하도록 유도해 서버의 redirect-following 판별.
+
+### 15.4 JWT key confusion — `vuln-auth/jwt-forge.ts`
+
+플레이북에만 있던 기법을 `JWTAuditor.audit()`에 실제 연결:
+- **RS256/ES256 → HS256 key confusion**: JWKS(scope-safe coordinator로 조회)의 공개키를
+  JWK→SPKI PEM 변환 후 HMAC 시크릿으로 재사용. `jsonwebtoken` 9+의 완화 가드를 우회해
+  HMAC 서명을 직접 구성한다.
+- **kid path traversal**(`kid=/dev/null` → 빈 키 서명 통과)
+- **jku/x5u 헤더 주입**(검증 시 서버가 공격자 JWKS를 fetch하는 SSRF)
+
+### 15.5 테스트
+
+신규 순수 로직 4종은 실제 기능 검증 단위 테스트 포함(경계값·음성 케이스 포함):
+`tests/unit/{unicode-bypass,ssrf-bypass,jwt-forge,cache-detector}.test.ts` — 전체 58 tests green.
 

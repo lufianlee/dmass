@@ -25,6 +25,7 @@ import { LLMDrivenAuthzAgent, type AuthzTarget as LLMAuthzTarget } from '../../a
 import { LLMDrivenSSRFAgent, type SSRFTarget as LLMSSRFTarget } from '../../agents/vuln-ssrf/llm-index';
 import { LLMDrivenXSSAgent, type XSSTarget as LLMXSSTarget } from '../../agents/vuln-xss/llm-index';
 import { VulnMiscAgent, type MiscTarget } from '../../agents/vuln-misc';
+import { VulnCacheAgent, type CacheTarget } from '../../agents/vuln-cache';
 import { ChainSynthesizerAgent } from '../../agents/chain-synthesizer';
 import { MetacogAgent } from '../../agents/metacog';
 import { ReporterAgent } from '../../agents/reporter';
@@ -319,6 +320,16 @@ export class Orchestrator {
           ];
           const misc = new VulnMiscAgent(misc_targets);
           outputs.push(await this.spawner.spawn(misc, ctx));
+
+          // 캐시 공격(결정론): Web Cache Deception / unkeyed 헤더 포이즈닝 / Next.js CVE-2025-49826.
+          // recon 엔드포인트 + 루트를 대상으로 GET 비파괴 프로빙.
+          const cache_urls = new Set<string>([target_url]);
+          for (const ep of this.recon_result.endpoints.slice(0, 5)) cache_urls.add(ep.url);
+          const cache_targets: CacheTarget[] = [...cache_urls].map((url) => ({
+            request: { method: 'GET', url, headers: {} },
+          }));
+          const cache = new VulnCacheAgent(cache_targets);
+          outputs.push(await this.spawner.spawn(cache, ctx));
         }
 
         this.absorb_findings(outputs);

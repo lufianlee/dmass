@@ -1,4 +1,5 @@
 import type { WAFProfile } from '../recon-dynamic/waf-detector';
+import { to_fullwidth, nfkc_collision_variants } from './unicode-bypass';
 
 export type PayloadCategory =
   | 'sqli'
@@ -115,12 +116,24 @@ export class WAFEvasionLayer {
     }
 
     if (s.preferred_encodings.includes('unicode')) {
+      // (a) 호모글리프: exact-match/시그니처 필터 회피(서버 정규화 없어도 동작하나 의미가 바뀜).
       results.push({
         payload: this.unicode_confusables(payload),
         request_modifiers: this.base_modifiers(),
-        strategy_used: 'UNICODE_NORMALIZATION',
-        confidence_penalty: 0.12,
+        strategy_used: 'UNICODE_HOMOGLYPH',
+        confidence_penalty: 0.15,
       });
+      // (b) NFKC 전각 정규화 우회 (2025 트렌드): WAF는 전각을 못 잡지만
+      //     서버가 NFKC 정규화하면 원래 페이로드로 복원된다. 왕복 보장 변형 중 대표 하나.
+      const nfkc = nfkc_collision_variants(payload)[0];
+      if (nfkc) {
+        results.push({
+          payload: nfkc,
+          request_modifiers: this.base_modifiers(),
+          strategy_used: 'UNICODE_NFKC_NORMALIZATION',
+          confidence_penalty: 0.12,
+        });
+      }
     }
 
     if (s.case_mutation && (category === 'sqli' || category === 'xss')) {
@@ -171,16 +184,12 @@ export class WAFEvasionLayer {
     const results: EvasionResult[] = [];
 
     if (category === 'xss') {
-      const fullwidth = payload
-        .replace(/</g, '＜')
-        .replace(/>/g, '＞')
-        .replace(/"/g, '＂')
-        .replace(/'/g, '＇');
+      // 전체 페이로드를 전각으로 변환 — 서버 NFKC 정규화 시 원본으로 복원.
       results.push({
-        payload: fullwidth,
+        payload: to_fullwidth(payload),
         request_modifiers: this.base_modifiers(),
         strategy_used: 'CF_UNICODE_FULLWIDTH',
-        confidence_penalty: 0.15,
+        confidence_penalty: 0.13,
       });
     }
 

@@ -1,10 +1,11 @@
 import type { RequestCoordinator } from '../shared/request-coordinator';
 import type { HttpRequest, HttpResponse } from '../shared/types/common';
 import type { OOBServer } from '../../../tools/oob-server';
+import { build_ssrf_bypass_payloads, build_redirect_ssrf_payload } from './ssrf-bypass';
 
 export interface SSRFResult {
   detected: boolean;
-  technique: 'direct' | 'oob' | 'none';
+  technique: 'direct' | 'bypass' | 'redirect' | 'oob' | 'none';
   confidence: number;
   payload: string | null;
   evidence_response: HttpResponse | null;
@@ -69,6 +70,37 @@ export class SSRFDetector {
       }
     }
 
+    // 필터 우회 페이로드 (IP 진법 난독화 / nip.io / 파서 혼동).
+    // 리터럴 127.0.0.1/localhost 는 차단되지만 난독화 형태는 통과하는 경우를 노린다.
+    for (const p of build_ssrf_bypass_payloads()) {
+      try {
+        const resp = await this.send(base, url_param, p);
+        const indicators = this.detect_cloud_indicators(resp.body);
+        if (indicators.length > 0) {
+          return {
+            detected: true,
+            technique: 'bypass',
+            confidence: 0.9,
+            payload: p,
+            evidence_response: resp,
+            cloud_indicators: indicators,
+          };
+        }
+        if (/nginx|apache|Welcome to|It works!|default page/i.test(resp.body)) {
+          return {
+            detected: true,
+            technique: 'bypass',
+            confidence: 0.78,
+            payload: p,
+            evidence_response: resp,
+            cloud_indicators: [],
+          };
+        }
+      } catch {
+        // ignore
+      }
+    }
+
     // OOB 기반 Blind SSRF
     if (this.oob) {
       const token = this.oob.issue_token();
@@ -94,6 +126,31 @@ export class SSRFDetector {
         } catch {
           // ignore
         }
+      }
+
+      // Redirect 기반 blind SSRF 가시화 (PortSwigger 2025 #3).
+      // OOB URL이 내부 메타데이터로 302 리다이렉트하도록 유도 → 서버가 redirect를 따라가면
+      // 내부 대상 콜백/도달이 발생한다. 여기서는 OOB 도달 자체로 redirect-following을 판별.
+      const redirect_token = this.oob.issue_token();
+      const redirect_payload = build_redirect_ssrf_payload(
+        redirect_token.http_url,
+        'http://169.254.169.254/latest/meta-data/',
+      );
+      try {
+        await this.send(base, url_param, redirect_payload);
+        const cb = await this.oob.wait_for_callback(redirect_token.token, 8000);
+        if (cb) {
+          return {
+            detected: true,
+            technique: 'redirect',
+            confidence: 0.85,
+            payload: redirect_payload,
+            evidence_response: null,
+            cloud_indicators: [],
+          };
+        }
+      } catch {
+        // ignore
       }
     }
 

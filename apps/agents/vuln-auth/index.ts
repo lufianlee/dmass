@@ -55,7 +55,11 @@ export class VulnAuthAgent extends BaseVulnAgent {
               this.make_finding({
                 category: 'JWT_VULNERABILITY',
                 confidence: r.confidence,
-                severity: r.attack === 'alg_none' || r.attack === 'weak_secret' ? 'CRITICAL' : 'HIGH',
+                severity: (['alg_none', 'weak_secret', 'rs256_to_hs256', 'kid_path_traversal'] as const).includes(
+                  r.attack as 'alg_none',
+                )
+                  ? 'CRITICAL'
+                  : 'HIGH',
                 title: `JWT: ${r.attack}`,
                 description: r.notes.join('; '),
                 cwe: 'CWE-347',

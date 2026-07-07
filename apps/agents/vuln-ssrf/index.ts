@@ -59,8 +59,8 @@ export class VulnSSRFAgent extends BaseVulnAgent {
             }),
           );
 
-          // 클라우드 메타데이터 프로빙
-          if (r.detected && r.technique === 'direct') {
+          // 클라우드 메타데이터 프로빙 (직접/우회 기법에서 응답 반사가 확인된 경우)
+          if (r.detected && (r.technique === 'direct' || r.technique === 'bypass')) {
             try {
               const meta_results = await metadata.probe_all(target.request, target.url_param);
               for (const m of meta_results) {
